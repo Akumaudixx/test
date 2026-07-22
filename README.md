@@ -8,12 +8,14 @@ This repository is a basic starting point. Add your project files here as it gro
 
 ## Getting Started
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Akumaudixx/test.git
-   cd test
-   ```
-2. Start building your project.
+Clone the repository to get started:
+
+```bash
+git clone https://github.com/Akumaudixx/test.git
+cd test
+```
+
+Project files will be added here as the repository grows.
 
 ## License
 
