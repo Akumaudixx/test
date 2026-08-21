@@ -71,6 +71,11 @@
   function showNotice(message) {
     notice.textContent = message;
     notice.hidden = !message;
+    if (message && conversation.length) {
+      window.requestAnimationFrame(function () {
+        scrollLatest(threadEl.lastElementChild);
+      });
+    }
   }
 
   function updateTurnCount() {

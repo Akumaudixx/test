@@ -154,11 +154,11 @@ svg {
   text-transform: uppercase;
 }
 .dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--rose); }
-.msg-text { color: var(--ink); font-size: .98rem; line-height: 1.65; }
+.msg-text { min-width: 0; max-width: 100%; color: var(--ink); font-size: .98rem; line-height: 1.65; overflow-wrap: anywhere; word-break: break-word; }
 .msg-text p { margin: 0 0 .85rem; }
 .msg-text p:last-child { margin-bottom: 0; }
 .msg-text strong { color: var(--maroon); font-weight: 700; }
-.msg-text code { padding: .1em .3em; color: var(--maroon-deep); background: var(--rose-pale); border-radius: 4px; font: .88em var(--mono); }
+.msg-text code { max-width: 100%; padding: .1em .3em; color: var(--maroon-deep); background: var(--rose-pale); border-radius: 4px; font: .88em var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 .msg-user { grid-template-columns: minmax(0, 1fr) 42px; }
 .msg-user .msg-avatar { grid-column: 2; grid-row: 1; }
 .msg-user .msg-body {
@@ -226,7 +226,7 @@ svg {
 }
 @keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
 
-.notice { width: min(calc(100% - 2.2rem), 760px); margin: 0 auto 1rem; color: var(--maroon); font-size: .67rem; line-height: 1.55; }
+.notice { margin: 0 0 .8rem; padding: 0 0 .8rem; color: var(--maroon); font-size: .67rem; line-height: 1.55; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .composer {
   position: sticky;
   bottom: 0;
