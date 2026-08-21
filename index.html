@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nishinmoto AI — a quiet companion for unfinished thoughts</title>
+<meta name="description" content="Nishinmoto AI is a focused chat companion for untangling ideas, working through problems, and turning rough thoughts into clearer next steps." />
+<link rel="icon" href="assets/favicon.png" type="image/png" />
+<link rel="apple-touch-icon" href="assets/favicon-180.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-avatar" src="assets/nishinmoto-avatar.png" alt="Nishinmoto AI avatar" />
+    <span class="brand-name">Nishinmoto <em>AI</em></span>
+  </div>
+  <button id="settings-open" class="ghost-btn" type="button" aria-haspopup="dialog">Settings</button>
+</header>
+
+<section class="hero">
+  <img class="hero-avatar" src="assets/nishinmoto-avatar.png" alt="" />
+  <div class="hero-copy">
+    <p class="eyebrow">Nishinmoto AI</p>
+    <h1>A quiet companion for unfinished thoughts.</h1>
+  </div>
+  <button id="clear-chat" class="hero-btn" type="button" title="Clear the conversation" aria-label="Clear the conversation">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5 12.5 7a3 3 0 0 1 4.2 0l1.3 1.3a3 3 0 0 1 0 4.2L11 20H6.5L4 17.5Z"/><path d="M9 20h11"/></svg>
+  </button>
+</section>
+
+<div class="statusbar">
+  <span id="status-label" class="status-label">Here with you</span>
+  <span id="turn-count" class="turn-count">00 / 00</span>
+  <img class="status-avatar" src="assets/nishinmoto-avatar.png" alt="" />
+</div>
+
+<main id="thread" class="thread" aria-live="polite"></main>
+
+<template id="tpl-welcome">
+  <article class="msg msg-ai welcome">
+    <img class="msg-avatar" src="assets/nishinmoto-avatar.png" alt="" />
+    <div class="msg-body">
+      <p class="msg-tag"><span class="dot"></span>Here with you</p>
+      <h2>What would you like to explore today?</h2>
+      <p class="lede">Tell me what is on your mind. I can help you untangle an idea, work through a problem, or turn a rough thought into a clearer next step.</p>
+      <hr />
+      <p class="starter-title"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z"/></svg>Try a starting point</p>
+      <p class="starter-sub">Or write whatever is on your mind below.</p>
+      <div class="starters">
+        <button type="button" class="starter" data-prompt="Help me make a plan for something I have been putting off.">Help me make a plan<span class="arrow">↗</span></button>
+        <button type="button" class="starter" data-prompt="Explain something simply, as if I am new to it.">Explain something simply<span class="arrow">↗</span></button>
+        <button type="button" class="starter" data-prompt="Turn this rough thought into a clearer note.">Turn this into a clearer note<span class="arrow">↗</span></button>
+      </div>
+    </div>
+  </article>
+</template>
+
+<template id="tpl-msg">
+  <article class="msg">
+    <img class="msg-avatar" src="assets/nishinmoto-avatar.png" alt="" />
+    <div class="msg-body">
+      <p class="msg-tag"><span class="dot"></span><span class="who"></span></p>
+      <div class="msg-text"></div>
+    </div>
+  </article>
+</template>
+
+<p id="notice" class="notice" hidden></p>
+
+<form id="composer" class="composer">
+  <label class="composer-label" for="input">Message Nishinmoto AI</label>
+  <div class="composer-row">
+    <textarea id="input" rows="2" placeholder="Write what you are thinking…" autocomplete="off"></textarea>
+    <button id="send" class="send-btn" type="submit" aria-label="Send message">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-8 16-2-6-6-2Z"/></svg>
+    </button>
+  </div>
+  <p class="composer-hint">Enter to send &middot; Shift + Enter for a new line</p>
+</form>
+
+<dialog id="settings" class="settings">
+  <form id="settings-form" method="dialog">
+    <h2>Connection</h2>
+    <p class="settings-lede">Nishinmoto AI is connected by the local server. The model key stays server-side and is never sent to this browser.</p>
+    <label for="endpoint">Endpoint</label>
+    <input id="endpoint" type="text" value="/api/chat" readonly />
+    <label for="model">Model</label>
+    <input id="model" type="text" value="gemini-3.7-flash" readonly />
+    <p class="settings-note">Change the model with <code>NISHINMOTO_MODEL</code> on the server, then restart it.</p>
+    <div class="settings-actions">
+      <button type="submit" id="settings-save" class="solid-btn" value="close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
