@@ -21,6 +21,8 @@
   var conversation = [];
   var sending = false;
   var healthState = { configured: false, model: DEFAULT_MODEL };
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var scrollFrame = 0;
 
   function readStorage(key, fallback) {
     try {
@@ -182,9 +184,25 @@
     send.setAttribute("aria-busy", value ? "true" : "false");
   }
 
+  function scrollLatest(element) {
+    if (!element) return;
+    var composer = document.querySelector(".composer");
+    var elementRect = element.getBoundingClientRect();
+    var composerTop = composer ? composer.getBoundingClientRect().top : window.innerHeight;
+    if (elementRect.top >= 0 && elementRect.bottom <= composerTop - 16) return;
+    if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+    scrollFrame = window.requestAnimationFrame(function () {
+      scrollFrame = 0;
+      element.scrollIntoView({
+        behavior: reducedMotion.matches ? "auto" : "smooth",
+        block: "center"
+      });
+    });
+  }
+
   function addTyping() {
     threadEl.appendChild(typingElement());
-    threadEl.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    scrollLatest(threadEl.lastElementChild);
   }
 
   function removeTyping() {
@@ -197,6 +215,7 @@
     var article = fragment.querySelector(".msg");
     article.dataset.draft = "true";
     threadEl.appendChild(fragment);
+    scrollLatest(article);
     return threadEl.lastElementChild.querySelector(".msg-text");
   }
 
@@ -236,6 +255,7 @@
       output += words[index];
       removeTyping();
       renderText(textContainer, output);
+      scrollLatest(textContainer.closest(".msg"));
       await delay(28);
     }
     return output;
@@ -291,6 +311,7 @@
           output += token;
           removeTyping();
           renderText(textContainer, output);
+          scrollLatest(textContainer.closest(".msg"));
         }
       }
     }

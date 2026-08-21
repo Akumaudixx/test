@@ -138,7 +138,8 @@ svg {
 .turn-count { color: var(--muted); font-size: .64rem; letter-spacing: .05em; }
 .status-avatar { width: 25px; height: 25px; margin-left: auto; border: 1px solid #ead0d3; }
 
-.thread { width: min(calc(100% - 2.2rem), 760px); min-height: 270px; margin: 0 auto; padding: 2.2rem 0 1rem; }
+.thread { width: min(calc(100% - 2.2rem), 760px); min-height: 270px; margin: 0 auto; padding: 2.2rem 0 clamp(12rem, 26vh, 16rem); scroll-padding-bottom: 12rem; }
+.thread > *, .starter { scroll-margin-bottom: 12rem; }
 .msg { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: .9rem; align-items: start; margin: 0 0 1.8rem; }
 .msg-avatar { width: 42px; height: 42px; border: 1px solid #ead2d4; border-radius: 50%; object-fit: cover; }
 .msg-body { min-width: 0; }

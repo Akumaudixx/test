@@ -1,6 +1,8 @@
 """Nishinmoto AI backend and static file server."""
 
 import json
+import logging
+import math
 import os
 import re
 from pathlib import Path
@@ -15,6 +17,8 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parent
 MODEL = os.getenv("NISHINMOTO_MODEL", "gemini-3.7-flash")
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+MODEL_OUTPUT_BUDGET = 2048
+logger = logging.getLogger("nishinmoto")
 SYSTEM_INSTRUCTION = """
 Anda ialah pembantu AI untuk projek Nishinmoto.
 
@@ -72,34 +76,91 @@ def delta(content: str) -> str:
     return sse({"choices": [{"delta": {"content": content}}]})
 
 
-def error_event(error: Exception | None = None) -> str:
-    if error is not None:
-        status = getattr(error, "status_code", None)
-        if status is None:
-            status = getattr(error, "code", None)
-        response = getattr(error, "response", None)
-        if status is None and response is not None:
-            status = getattr(response, "status_code", None)
-        status_text = str(status).lower()
-        error_text = str(error).lower()
-        error_type = type(error).__name__.lower()
-        auth_words = ("auth", "permission", "forbidden", "unauthenticated", "api key")
-        quota_words = ("quota", "rate limit", "resource exhausted", "too many requests")
-        if status in {401, 403} or any(
-            word in status_text or word in error_text or word in error_type
-            for word in auth_words
-        ):
-            message = "Kebenaran Gemini ditolak. Sila semak GEMINI_API_KEY."
-        elif status == 429 or any(
-            word in status_text or word in error_text or word in error_type
-            for word in quota_words
-        ):
-            message = "Had penggunaan Gemini telah dicapai. Sila cuba lagi kemudian."
-        else:
-            message = "Gemini tidak dapat membalas sekarang. Sila semak konfigurasi server dan cuba lagi."
-    else:
-        message = "Gemini tidak dapat membalas sekarang. Sila semak konfigurasi server dan cuba lagi."
-    return sse({"error": message})
+def sanitize_log_text(value: Any) -> str:
+    text = str(value)
+    if API_KEY:
+        text = text.replace(API_KEY, "[REDACTED]")
+    text = re.sub(r"(?i)https?://\S+", "[URL]", text)
+    text = re.sub(
+        r"(?i)(x-goog-api-key|api[_ -]?key)(?:\s*[:=]\s*)[^,\s}]+",
+        r"\1=[REDACTED]",
+        text,
+    )
+    return text[:500]
+
+
+def enum_name(value: Any) -> str:
+    raw_value = getattr(value, "value", value)
+    return str(raw_value) if raw_value is not None else ""
+
+
+def retry_seconds(error_text: str) -> int | None:
+    match = re.search(r"retry\s+in\s+([0-9]+(?:\.[0-9]+)?)s", error_text, re.IGNORECASE)
+    return math.ceil(float(match.group(1))) if match else None
+
+
+def error_message(error: Exception | None = None, reason: str | None = None) -> str:
+    if reason == "truncated":
+        return "Jawapan terhenti sebelum teks tersedia. Sila cuba soalan yang lebih ringkas."
+    if reason == "safety":
+        return "Permintaan ini disekat atas sebab keselamatan. Sila cuba soalan lain."
+    if error is None:
+        return "Gemini tidak dapat membalas sekarang. Sila cuba lagi."
+
+    status = getattr(error, "status_code", None)
+    if status is None:
+        status = getattr(error, "code", None)
+    response = getattr(error, "response", None)
+    if status is None and response is not None:
+        status = getattr(response, "status_code", None)
+    status_text = str(status).lower()
+    error_text = str(error).lower()
+    error_type = type(error).__name__.lower()
+    auth_words = (
+        "auth",
+        "permission",
+        "permission_denied",
+        "forbidden",
+        "unauthenticated",
+        "api key",
+        "invalid_api_key",
+    )
+    quota_words = (
+        "quota",
+        "rate limit",
+        "rate_limit",
+        "resource exhausted",
+        "resource_exhausted",
+        "too many requests",
+        "too_many_requests",
+    )
+    safety_words = ("safety", "blocked", "blocklist", "prohibited", "harm")
+    if status in {401, 403} or any(
+        word in status_text or word in error_text or word in error_type
+        for word in auth_words
+    ):
+        return "Akses Gemini ditolak. Sila semak kunci server."
+    if status == 429 or any(
+        word in status_text or word in error_text or word in error_type
+        for word in quota_words
+    ):
+        seconds = retry_seconds(error_text)
+        if seconds is not None:
+            return f"Had penggunaan Gemini dicapai. Cuba lagi dalam {seconds} saat."
+        return "Had penggunaan Gemini dicapai. Sila cuba lagi kemudian."
+    if any(
+        word in status_text or word in error_text or word in error_type
+        for word in safety_words
+    ):
+        return "Permintaan ini disekat atas sebab keselamatan. Sila cuba soalan lain."
+    return "Gemini tidak dapat membalas sekarang. Sila cuba lagi."
+
+
+def error_event(
+    error: Exception | None = None,
+    reason: str | None = None,
+) -> str:
+    return sse({"error": error_message(error, reason)})
 
 
 def gemini_contents(messages: list[ChatMessage]) -> list[Any]:
@@ -124,14 +185,14 @@ def stream_reply(messages: list[ChatMessage]) -> Iterator[str]:
         return
 
     if not client:
-        yield error_event()
+        yield error_event(reason="unknown")
         return
 
     try:
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             temperature=0.4,
-            max_output_tokens=600,
+            max_output_tokens=MODEL_OUTPUT_BUDGET,
         )
         response_stream = client.models.generate_content_stream(
             model=MODEL,
@@ -139,16 +200,56 @@ def stream_reply(messages: list[ChatMessage]) -> Iterator[str]:
             config=config,
         )
         emitted = False
+        finish_reason = ""
+        finish_message = ""
+        prompt_feedback = None
         for response in response_stream:
-            text = getattr(response, "text", None)
+            candidates = getattr(response, "candidates", None) or []
+            if candidates:
+                candidate = candidates[0]
+                finish_reason = enum_name(getattr(candidate, "finish_reason", None))
+                finish_message = sanitize_log_text(getattr(candidate, "finish_message", None))
+            if getattr(response, "prompt_feedback", None) is not None:
+                prompt_feedback = response.prompt_feedback
+            try:
+                text = response.text or ""
+            except (AttributeError, ValueError):
+                text = ""
             if text:
                 emitted = True
                 yield delta(text)
         if not emitted:
-            yield error_event()
+            finish_name = finish_reason.upper()
+            feedback_text = sanitize_log_text(prompt_feedback).lower()
+            reason = (
+                "truncated"
+                if finish_name == "MAX_TOKENS"
+                else "safety"
+                if finish_name in {
+                    "SAFETY",
+                    "BLOCKLIST",
+                    "PROHIBITED_CONTENT",
+                    "SPII",
+                    "IMAGE_SAFETY",
+                }
+                or any(word in feedback_text for word in ("safety", "blocked", "harm"))
+                else "unknown"
+            )
+            logger.warning(
+                "Gemini empty response finish_reason=%s finish_message=%s prompt_feedback=%s",
+                sanitize_log_text(finish_reason),
+                finish_message,
+                sanitize_log_text(prompt_feedback),
+            )
+            yield error_event(reason=reason)
             return
         yield sse({"done": True})
     except Exception as error:
+        logger.warning(
+            "Gemini stream failure type=%s message=%s",
+            type(error).__name__,
+            sanitize_log_text(error),
+        )
         yield error_event(error)
 
 
